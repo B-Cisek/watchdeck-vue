@@ -2,11 +2,13 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { useCheckStats } from '@/composables/useCheckStats'
 import { useMonitoring } from '@/composables/useMonitoring'
 import { useServiceLogs } from '@/composables/useServiceLogs'
-import type { Check } from '@/types/check'
+import type { Check, StatsRange } from '@/types/check'
 import type { Service } from '@/types/service'
 import { checksByService, serviceStatus } from '@/utils/checks'
+import { STATS_RANGES } from '@/utils/stats'
 
 const route = useRoute('/services.[id]')
 const router = useRouter()
@@ -32,6 +34,8 @@ const {
 const service = computed(() => services.value.find(({ id }) => id === route.params.id))
 const serviceChecks = computed(() => checksByService(checks.value).get(route.params.id) ?? [])
 const overallStatus = computed(() => serviceStatus(serviceChecks.value))
+const statsRange = ref<StatsRange>('24h')
+const { stats } = useCheckStats(() => serviceChecks.value.map(({ id }) => id), statsRange)
 
 const serviceMenuItems: DropdownMenuItem[][] = [
   [
@@ -172,6 +176,16 @@ function onCheckSaved(saved: Check) {
           <div class="flex items-center gap-2">
             <h2 id="service-checks" class="text-lg font-semibold text-highlighted">Checks</h2>
             <UBadge :label="serviceChecks.length" color="neutral" variant="subtle" size="md" />
+            <UTabs
+              v-if="serviceChecks.length"
+              v-model="statsRange"
+              :items="STATS_RANGES"
+              :content="false"
+              size="sm"
+              color="neutral"
+              aria-label="Range of uptime and response time"
+              class="ms-auto w-auto"
+            />
           </div>
 
           <div v-if="serviceChecks.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -179,6 +193,8 @@ function onCheckSaved(saved: Check) {
               v-for="check in serviceChecks"
               :key="check.id"
               :check="check"
+              :stats="stats[check.id]"
+              :range="statsRange"
               @edit="editCheck(check)"
               @delete="deleteCheck(check)"
             />

@@ -27,3 +27,29 @@ export type Check = CreateCheck & {
   status: CheckStatus
   lastCheckedAt: string | null
 }
+
+export type StatsRange = '24h' | '7d' | '30d' | '90d'
+
+/** One bar of the uptime chart. Response times only count successful checks. */
+export interface StatsBucket {
+  from: string
+  total: number
+  ok: number
+  /** Between 0 and 1; `null` when nothing ran, which is not the same as down. */
+  uptime: number | null
+  avgMs: number | null
+  p95Ms: number | null
+}
+
+export interface CheckStats {
+  range: StatsRange
+  bucketSeconds: number
+  from: string
+  to: string
+  total: number
+  ok: number
+  uptime: number | null
+  avgMs: number | null
+  /** Oldest first; the last one is still in progress. */
+  buckets: StatsBucket[]
+}

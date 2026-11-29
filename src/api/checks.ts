@@ -1,4 +1,4 @@
-import type { Check, CreateCheck } from '@/types/check'
+import type { Check, CheckStats, CreateCheck, StatsRange } from '@/types/check'
 import { api, ignoreNotFound } from '@/utils/api'
 
 export const checks = {
@@ -15,6 +15,12 @@ export const checks = {
   /** Replaces the whole check. A new type or config starts it over as pending, a resumed one runs right away. */
   async update(id: string, check: CreateCheck): Promise<Check> {
     const { data } = await api.put<Check>(`/checks/${id}`, check)
+    return data
+  },
+
+  /** Uptime and response times of the range, in buckets of a fixed width. */
+  async stats(id: string, range: StatsRange): Promise<CheckStats> {
+    const { data } = await api.get<CheckStats>(`/checks/${id}/stats`, { params: { range } })
     return data
   },
 

@@ -23,6 +23,7 @@ declare module 'vue' {
     ServicesCheckedAt: typeof import('./src/components/services/ServicesCheckedAt.vue')['default']
     ServicesCheckModal: typeof import('./src/components/services/ServicesCheckModal.vue')['default']
     ServicesCheckRow: typeof import('./src/components/services/ServicesCheckRow.vue')['default']
+    ServicesCheckStats: typeof import('./src/components/services/ServicesCheckStats.vue')['default']
     ServicesDeleteCheckModal: typeof import('./src/components/services/ServicesDeleteCheckModal.vue')['default']
     ServicesDeleteGroupModal: typeof import('./src/components/services/ServicesDeleteGroupModal.vue')['default']
     ServicesDeleteModal: typeof import('./src/components/services/ServicesDeleteModal.vue')['default']
@@ -66,6 +67,7 @@ declare module 'vue' {
     UserMenu: typeof import('./src/components/UserMenu.vue')['default']
     USkeleton: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Skeleton.vue')['default']
     USwitch: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Switch.vue')['default']
+    UTabs: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
     UTooltip: typeof import('./node_modules/@nuxt/ui/dist/runtime/components/Tooltip.vue')['default']
   }
 }

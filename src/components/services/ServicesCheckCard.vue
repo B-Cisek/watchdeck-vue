@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Check } from '@/types/check'
+import type { CheckStatsState } from '@/composables/useCheckStats'
+import type { Check, StatsRange } from '@/types/check'
 import { checkTarget, formatSeconds } from '@/utils/checks'
 
-const props = defineProps<{ check: Check }>()
+const props = defineProps<{ check: Check; stats: CheckStatsState; range: StatsRange }>()
 const emit = defineEmits<{ edit: []; delete: [] }>()
 
 const details = computed(() => {
@@ -61,6 +62,8 @@ const menuItems: DropdownMenuItem[][] = [
         <dd class="text-default">{{ value }}</dd>
       </div>
     </dl>
+
+    <ServicesCheckStats :stats="stats" :range="range" />
 
     <p v-if="!check.enabled" class="text-sm text-muted">Paused, not checked until resumed</p>
     <ServicesCheckedAt

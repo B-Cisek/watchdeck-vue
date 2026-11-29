@@ -7,11 +7,12 @@ import { api } from '@/utils/api'
 const originalAdapter = api.defaults.adapter
 
 function respondWith(data: unknown) {
-  const requests: { method?: string; url?: string; body: unknown }[] = []
+  const requests: { method?: string; url?: string; params?: unknown; body: unknown }[] = []
   api.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     requests.push({
       method: config.method,
       url: config.url,
+      params: config.params,
       body: config.data && JSON.parse(config.data),
     })
     return { status: 200, statusText: '', headers: {}, config, data }
@@ -58,6 +59,26 @@ test('replaces a check', async () => {
 
   expect(await checks.update('c1', create)).toEqual(check)
   expect(requests).toEqual([{ method: 'put', url: '/checks/c1', body: create }])
+})
+
+test('gets the stats of a check for a range', async () => {
+  const stats = {
+    range: '7d',
+    bucketSeconds: 14400,
+    from: '2026-11-22T16:00:00+00:00',
+    to: '2026-11-29T16:00:00+00:00',
+    total: 0,
+    ok: 0,
+    uptime: null,
+    avgMs: null,
+    buckets: [],
+  }
+  const requests = respondWith(stats)
+
+  expect(await checks.stats('c1', '7d')).toEqual(stats)
+  expect(requests).toEqual([
+    { method: 'get', url: '/checks/c1/stats', params: { range: '7d' }, body: undefined },
+  ])
 })
 
 test('removes a check', async () => {
