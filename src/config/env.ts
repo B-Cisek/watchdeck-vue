@@ -9,4 +9,5 @@ function required(key: keyof ImportMetaEnv): string {
 export const config = Object.freeze({
   apiUrl: required('VITE_API_URL'),
   appEnv: required('VITE_APP_ENV'),
+  mercureUrl: required('VITE_MERCURE_URL'),
 })

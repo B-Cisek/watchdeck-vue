@@ -11,10 +11,11 @@ COPY package.json bun.lock ./
 RUN --mount=type=cache,id=bun,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 
-# Vite inlines VITE_* at build time. The API sits on the same origin under /api
-# (Traefik routes it to the backend), so session cookies work without CORS.
+# Vite inlines VITE_* at build time. The API sits on the same origin under /api and the
+# Mercure hub under /.well-known/mercure (Traefik routes both), so cookies work without CORS.
 ENV VITE_APP_ENV=production \
-    VITE_API_URL=/api
+    VITE_API_URL=/api \
+    VITE_MERCURE_URL=/.well-known/mercure
 
 COPY . .
 RUN bun run build

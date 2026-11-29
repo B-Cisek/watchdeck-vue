@@ -1,29 +1,23 @@
 import { ref, watch } from 'vue'
 import { useIntervalFn } from '@vueuse/core'
 import { logs as logsApi } from '@/api/logs'
-import type { LogLine, LogSource } from '@/types/log'
+import type { LogSource } from '@/types/log'
 
-/** A service's log sources and newest lines, kept current while the page is visible. */
-export function useServiceLogs(serviceId: () => string) {
+/** A service's log sources, refreshed while the page is visible to keep "last line" current. */
+export function useLogSources(serviceId: () => string) {
   const sources = ref<LogSource[]>([])
-  const lines = ref<LogLine[]>([])
   const status = ref<'loading' | 'ready' | 'error'>('loading')
-
-  async function fetch(id: string) {
-    return Promise.all([logsApi.sources(id), logsApi.lines(id)])
-  }
 
   async function load() {
     const id = serviceId()
     status.value = 'loading'
     try {
-      const [sourceList, lineList] = await fetch(id)
+      const list = await logsApi.sources(id)
       // The route may have moved to another service meanwhile.
       if (id !== serviceId()) {
         return
       }
-      sources.value = sourceList
-      lines.value = lineList
+      sources.value = list
       status.value = 'ready'
     } catch {
       if (id === serviceId()) {
@@ -39,15 +33,11 @@ export function useServiceLogs(serviceId: () => string) {
     }
     const before = sources.value
     try {
-      const [sourceList, lineList] = await fetch(id)
-      if (id !== serviceId()) {
-        return
-      }
+      const list = await logsApi.sources(id)
       // A source added in the meantime may be missing from this response.
-      if (sources.value === before) {
-        sources.value = sourceList
+      if (id === serviceId() && sources.value === before) {
+        sources.value = list
       }
-      lines.value = lineList
     } catch {
       // The next refresh tries again.
     }
@@ -60,5 +50,5 @@ export function useServiceLogs(serviceId: () => string) {
   watch(serviceId, load, { immediate: true })
   useIntervalFn(refresh, 5_000)
 
-  return { sources, lines, status, load, addSource }
+  return { sources, status, load, addSource }
 }

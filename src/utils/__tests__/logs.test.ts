@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { LogLine } from '@/types/log'
-import { filterLogs, logSourceSchema } from '@/utils/logs'
+import { filterLogs, logSourceSchema, logTopic, mergeLines } from '@/utils/logs'
 
 const started: LogLine = {
   id: 1,
@@ -22,37 +22,44 @@ const lines = [started, failed]
 
 describe('filterLogs', () => {
   test('keeps every line without filters', () => {
-    expect(filterLogs(lines, { query: '  ', stream: 'all', sourceId: null })).toEqual(lines)
+    expect(filterLogs(lines, { query: '  ', stream: 'all' })).toEqual(lines)
   })
 
   test('keeps lines of one stream', () => {
-    expect(filterLogs(lines, { query: '', stream: 'stderr', sourceId: null })).toEqual([failed])
+    expect(filterLogs(lines, { query: '', stream: 'stderr' })).toEqual([failed])
   })
 
   test('finds lines by message', () => {
-    expect(filterLogs(lines, { query: ' REFUSED ', stream: 'all', sourceId: null })).toEqual([
-      failed,
-    ])
-  })
-
-  test('finds lines by container', () => {
-    expect(filterLogs(lines, { query: 'shop-app', stream: 'all', sourceId: null })).toEqual([
-      started,
-    ])
-  })
-
-  test('keeps lines of one log source', () => {
-    // The same container name on another host is a different source.
-    const elsewhere: LogLine = { ...started, id: 3, sourceId: 'app-on-vps' }
-
-    expect(
-      filterLogs([...lines, elsewhere], { query: '', stream: 'all', sourceId: 'app' }),
-    ).toEqual([started])
+    expect(filterLogs(lines, { query: ' REFUSED ', stream: 'all' })).toEqual([failed])
   })
 
   test('applies both filters', () => {
-    expect(filterLogs(lines, { query: 'started', stream: 'stderr', sourceId: null })).toEqual([])
+    expect(filterLogs(lines, { query: 'started', stream: 'stderr' })).toEqual([])
   })
+})
+
+describe('mergeLines', () => {
+  const at = (id: number, loggedAt: string): LogLine => ({ ...started, id, loggedAt })
+
+  test('keeps each line once', () => {
+    expect(mergeLines([started, failed], [failed])).toEqual([started, failed])
+  })
+
+  test('orders by time, then id, whatever order lines arrive in', () => {
+    const late = at(1, '2026-11-25T10:00:02+00:00')
+    const early = at(5, '2026-11-25T10:00:01+00:00')
+    const sameSecond = at(3, '2026-11-25T10:00:02+00:00')
+
+    expect(mergeLines([late], [sameSecond, early])).toEqual([early, late, sameSecond])
+  })
+
+  test('drops the oldest lines beyond the limit', () => {
+    expect(mergeLines([started], [failed], 1)).toEqual([failed])
+  })
+})
+
+test('logTopic matches the topic the API grants', () => {
+  expect(logTopic('0193')).toBe('log-sources/0193')
 })
 
 describe('logSourceSchema', () => {

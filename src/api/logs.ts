@@ -1,5 +1,7 @@
-import type { AddedLogSource, AddLogSource, LogLine, LogSource } from '@/types/log'
+import type { AddedLogSource, AddLogSource, LogLine, LogLinesQuery, LogSource } from '@/types/log'
 import { api } from '@/utils/api'
+
+export const LOG_PAGE_SIZE = 500
 
 export const logs = {
   async sources(serviceId: string): Promise<LogSource[]> {
@@ -13,9 +15,17 @@ export const logs = {
     return data
   },
 
-  /** The newest lines of all the service's containers, oldest first. */
-  async lines(serviceId: string, limit = 500): Promise<LogLine[]> {
-    const { data } = await api.get<LogLine[]>(`/services/${serviceId}/logs`, { params: { limit } })
+  /**
+   * The newest lines of one container, oldest first; with `before`, the ones older than that line.
+   * The response also sets the cookie that lets the browser subscribe to the container's new lines.
+   */
+  async lines(
+    sourceId: string,
+    { limit = LOG_PAGE_SIZE, before }: LogLinesQuery = {},
+  ): Promise<LogLine[]> {
+    const { data } = await api.get<LogLine[]>(`/log-sources/${sourceId}/logs`, {
+      params: { limit, before },
+    })
     return data
   },
 }

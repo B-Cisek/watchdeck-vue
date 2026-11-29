@@ -30,6 +30,11 @@ services:
       - traefik.http.routers.watchdeck-vue-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cf}
       - traefik.http.routers.watchdeck-vue-api.middlewares=watchdeck-vue-compress
       - traefik.http.routers.watchdeck-vue-api.service=${API_SERVICE:-watchdeck@docker}
+      - traefik.http.routers.watchdeck-vue-mercure.rule=Host(`${DOMAIN}`) && PathPrefix(`/.well-known/mercure`)
+      - traefik.http.routers.watchdeck-vue-mercure.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.watchdeck-vue-mercure.tls=true
+      - traefik.http.routers.watchdeck-vue-mercure.tls.certresolver=${TRAEFIK_CERTRESOLVER:-cf}
+      - traefik.http.routers.watchdeck-vue-mercure.service=${MERCURE_SERVICE:-watchdeck-mercure@docker}
 
 networks:
   traefik:

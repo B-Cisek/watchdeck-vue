@@ -10,6 +10,12 @@ export interface LogLine {
   message: string
 }
 
+export interface LogLinesQuery {
+  limit?: number
+  /** Id of the oldest line already shown, to page back. */
+  before?: number
+}
+
 /** A container whose logs a service shows. */
 export interface LogSource {
   id: string

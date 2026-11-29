@@ -4,10 +4,10 @@ import type { LogSource } from '@/types/log'
 
 const props = defineProps<{
   source: LogSource
-  /** Whether only its lines are shown. */
+  /** Whether its lines are the ones shown. */
   selected?: boolean
 }>()
-defineEmits<{ toggle: [] }>()
+defineEmits<{ select: [] }>()
 
 const timeAgo = useTimeAgo(() => props.source.lastLogAt ?? Date.now(), {
   showSecond: true,
@@ -20,14 +20,12 @@ const timeAgo = useTimeAgo(() => props.source.lastLogAt ?? Date.now(), {
     <button
       type="button"
       :aria-pressed="selected"
-      :title="
-        selected ? 'Show the logs of every container' : 'Show only the logs of this container'
-      "
+      :title="`Show the logs of ${source.containerName}`"
       class="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-base ring transition-colors focus-visible:outline-2 focus-visible:outline-primary"
       :class="
         selected ? 'bg-primary/10 ring-primary' : 'bg-elevated/50 ring-default hover:bg-elevated'
       "
-      @click="$emit('toggle')"
+      @click="$emit('select')"
     >
       <UIcon name="i-lucide-container" class="size-5 shrink-0 text-muted" />
       <span class="truncate font-medium text-highlighted">{{ source.containerName }}</span>

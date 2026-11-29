@@ -27,9 +27,13 @@ export default defineConfig({
     }),
   ],
   server: {
-    // Same origin for the app and the API, so session cookies work without CORS.
+    // Same origin for the app, the API and the Mercure hub, so cookies work without CORS.
     proxy: {
       '/api': 'http://localhost:8000',
+      // The hub is the backend's compose service, published on port 3000 (compose.override.yaml).
+      // It checks the token's audience against the Host it is reached at, which must stay this
+      // origin: the shorthand form would rewrite it to localhost:3000.
+      '/.well-known/mercure': { target: 'http://localhost:3000', changeOrigin: false },
     },
   },
   resolve: {

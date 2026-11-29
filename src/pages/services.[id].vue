@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useCheckStats } from '@/composables/useCheckStats'
 import { useMonitoring } from '@/composables/useMonitoring'
-import { useServiceLogs } from '@/composables/useServiceLogs'
+import { useLogLines } from '@/composables/useLogLines'
+import { useLogSources } from '@/composables/useLogSources'
 import type { Check, StatsRange } from '@/types/check'
 import type { Service } from '@/types/service'
 import { checksByService, serviceStatus } from '@/utils/checks'
@@ -16,8 +17,8 @@ const router = useRouter()
 const { services, checks, status, load } = useMonitoring()
 const checkModalOpen = ref(false)
 const editedCheck = ref<Check>()
-/** Only the logs of this container are shown; `null` for all of them. */
-const logSourceId = ref<string | null>(null)
+/** The container picked; until then, or once it is gone, the first one. */
+const pickedLogSourceId = ref<string | null>(null)
 const deleteCheckModalOpen = ref(false)
 const deletedCheck = ref<Check>()
 const renameModalOpen = ref(false)
@@ -25,11 +26,17 @@ const deleteModalOpen = ref(false)
 const logsModalOpen = ref(false)
 const {
   sources: logSources,
-  lines: logLines,
   status: logStatus,
   load: loadLogs,
   addSource: onLogSourceCreated,
-} = useServiceLogs(() => route.params.id)
+} = useLogSources(() => route.params.id)
+const logSourceId = computed(
+  () =>
+    logSources.value.find(({ id }) => id === pickedLogSourceId.value)?.id ??
+    logSources.value[0]?.id ??
+    null,
+)
+const logLines = useLogLines(() => logSourceId.value)
 
 const service = computed(() => services.value.find(({ id }) => id === route.params.id))
 const serviceChecks = computed(() => checksByService(checks.value).get(route.params.id) ?? [])
@@ -287,10 +294,42 @@ function onCheckSaved(saved: Check) {
                 :key="source.id"
                 :source="source"
                 :selected="logSourceId === source.id"
-                @toggle="logSourceId = logSourceId === source.id ? null : source.id"
+                @select="pickedLogSourceId = source.id"
               />
             </ul>
-            <ServicesLogs :lines="logLines" :source-id="logSourceId" />
+
+            <USkeleton
+              v-if="logLines.status.value === 'loading'"
+              class="h-96"
+              role="status"
+              aria-label="Loading logs"
+            />
+            <UAlert
+              v-else-if="logLines.status.value === 'error'"
+              role="alert"
+              color="error"
+              variant="subtle"
+              icon="i-lucide-circle-alert"
+              title="Could not load the logs of this container"
+              :actions="[
+                {
+                  label: 'Retry',
+                  icon: 'i-lucide-refresh-cw',
+                  color: 'neutral',
+                  variant: 'outline',
+                  onClick: logLines.reload,
+                },
+              ]"
+            />
+            <ServicesLogs
+              v-else
+              :key="logSourceId ?? ''"
+              :lines="logLines.lines.value"
+              :live="logLines.live.value"
+              :has-older="logLines.hasOlder.value"
+              :loading-older="logLines.loadingOlder.value"
+              @load-older="logLines.loadOlder"
+            />
           </template>
         </section>
       </template>

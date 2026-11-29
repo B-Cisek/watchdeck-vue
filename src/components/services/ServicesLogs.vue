@@ -6,9 +6,12 @@ import { filterLogs, type LogFilter } from '@/utils/logs'
 
 const props = defineProps<{
   lines: LogLine[]
-  /** Only the lines of this log source; `null` for all of them. */
-  sourceId?: string | null
+  /** Whether new lines arrive by themselves. */
+  live: boolean
+  hasOlder: boolean
+  loadingOlder: boolean
 }>()
+defineEmits<{ loadOlder: [] }>()
 
 const streamItems = [
   { label: 'All streams', value: 'all' },
@@ -16,10 +19,8 @@ const streamItems = [
   { label: 'stderr', value: 'stderr' },
 ]
 
-const filter = reactive<Omit<LogFilter, 'sourceId'>>({ query: '', stream: 'all' })
-const visibleLines = computed(() =>
-  filterLogs(props.lines, { ...filter, sourceId: props.sourceId ?? null }),
-)
+const filter = reactive<LogFilter>({ query: '', stream: 'all' })
+const visibleLines = computed(() => filterLogs(props.lines, filter))
 
 // The newest lines are at the bottom, like in a terminal. New lines keep the view at the
 // bottom, unless the reader scrolled up to read older ones.
@@ -33,11 +34,27 @@ function onScroll() {
   }
 }
 
+// Older lines go on top: the view keeps its place instead of jumping to them.
+let heightBefore = 0
+let oldestBefore: number | undefined
+watch(
+  visibleLines,
+  () => {
+    heightBefore = list.value?.scrollHeight ?? 0
+    oldestBefore = visibleLines.value[0]?.id
+  },
+  { flush: 'pre' },
+)
 watch(
   [list, visibleLines],
-  ([element]) => {
-    if (element && followsNewLines.value) {
+  ([element, lines]) => {
+    if (!element) {
+      return
+    }
+    if (followsNewLines.value) {
       element.scrollTop = element.scrollHeight
+    } else if (oldestBefore !== undefined && lines[0]?.id !== oldestBefore) {
+      element.scrollTop += element.scrollHeight - heightBefore
     }
   },
   { flush: 'post' },
@@ -46,7 +63,7 @@ watch(
 
 <template>
   <div class="space-y-3">
-    <div class="flex flex-wrap gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <UInput
         v-model="filter.query"
         icon="i-lucide-search"
@@ -62,6 +79,16 @@ watch(
         size="lg"
         class="w-full sm:w-40"
       />
+      <UBadge
+        :label="live ? 'Live' : 'Reconnecting…'"
+        :icon="live ? 'i-lucide-radio' : 'i-lucide-loader-circle'"
+        :color="live ? 'primary' : 'neutral'"
+        variant="subtle"
+        size="md"
+        role="status"
+        :ui="{ leadingIcon: live ? '' : 'animate-spin' }"
+        class="sm:ms-auto"
+      />
     </div>
 
     <div
@@ -72,6 +99,17 @@ watch(
       @scroll="onScroll"
       class="h-96 overflow-y-auto rounded-lg bg-elevated/50 p-3 font-mono text-sm ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
     >
+      <div v-if="hasOlder" class="pb-2">
+        <UButton
+          label="Load older lines"
+          icon="i-lucide-arrow-up"
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          :loading="loadingOlder"
+          @click="$emit('loadOlder')"
+        />
+      </div>
       <p v-if="!visibleLines.length" class="text-muted">
         {{
           lines.length
@@ -87,9 +125,6 @@ watch(
         <time :datetime="line.loggedAt" class="shrink-0 text-muted">
           {{ format(line.loggedAt, 'MMM d HH:mm:ss') }}
         </time>
-        <span class="w-32 shrink-0 truncate text-muted" :title="line.container">
-          {{ line.container }}
-        </span>
         <span class="w-14 shrink-0" :class="line.stream === 'stderr' ? 'text-error' : 'text-muted'">
           {{ line.stream }}
         </span>

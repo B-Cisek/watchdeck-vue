@@ -38,4 +38,5 @@ jobs:
         env:
           VITE_APP_ENV: development
           VITE_API_URL: /api
+          VITE_MERCURE_URL: /.well-known/mercure
         run: bun test --tsconfig-override tsconfig.app.json

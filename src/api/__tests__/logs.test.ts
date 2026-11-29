@@ -59,7 +59,7 @@ test('adds a log source and returns its Vector config', async () => {
   ])
 })
 
-test('reads the newest lines of a service', async () => {
+test('reads the newest lines of a log source', async () => {
   const line: LogLine = {
     id: 1,
     sourceId: 'ls1',
@@ -70,8 +70,21 @@ test('reads the newest lines of a service', async () => {
   }
   const requests = respondWith([line])
 
-  expect(await logs.lines('s1')).toEqual([line])
+  expect(await logs.lines('ls1')).toEqual([line])
   expect(requests).toEqual([
-    { method: 'get', url: '/services/s1/logs', params: { limit: 500 }, body: undefined },
+    {
+      method: 'get',
+      url: '/log-sources/ls1/logs',
+      params: { limit: 500, before: undefined },
+      body: undefined,
+    },
   ])
+})
+
+test('pages back to older lines', async () => {
+  const requests = respondWith([])
+
+  await logs.lines('ls1', { limit: 100, before: 42 })
+
+  expect(requests[0]?.params).toEqual({ limit: 100, before: 42 })
 })
