@@ -72,18 +72,10 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       Record<never, never>,
       | '/settings/'
-      | '/settings/security'
     >,
     '/settings/': RouteRecordInfo<
       '/settings/',
       '/settings',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/settings/security': RouteRecordInfo<
-      '/settings/security',
-      '/settings/security',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -145,7 +137,6 @@ declare module 'vue-router/auto-routes' {
       routes:
         | '/settings'
         | '/settings/'
-        | '/settings/security'
       views:
         | 'default'
       pathParamNames:
@@ -154,14 +145,6 @@ declare module 'vue-router/auto-routes' {
     'src/pages/settings/index.vue': {
       routes:
         | '/settings/'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/settings/security.vue': {
-      routes:
-        | '/settings/security'
       views:
         | never
       pathParamNames:

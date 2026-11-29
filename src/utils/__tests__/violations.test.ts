@@ -9,9 +9,10 @@ function httpError(status: number, data: unknown): AxiosError {
 }
 
 describe('fieldErrors', () => {
-  test('maps violations to form fields', () => {
+  test('maps validation errors to form fields', () => {
     const error = httpError(422, {
-      violations: [{ propertyPath: 'groupId', title: 'Service group not found.' }],
+      message: 'Validation failed.',
+      errors: { groupId: ['Service group not found.', 'Second.'] },
     })
 
     expect(fieldErrors(error, ['name', 'groupId'])).toEqual([
@@ -19,15 +20,23 @@ describe('fieldErrors', () => {
     ])
   })
 
-  test('leaves out violations of fields the form does not have', () => {
-    const error = httpError(422, { violations: [{ propertyPath: 'other', title: 'Wrong.' }] })
+  test('leaves out errors of fields the form does not have', () => {
+    const error = httpError(422, { errors: { other: ['Wrong.'] } })
 
     expect(fieldErrors(error, ['name'])).toEqual([])
   })
 
+  test('maps an aliased property path to its form field', () => {
+    const error = httpError(422, { errors: { plainPassword: ['Too short.'] } })
+
+    expect(fieldErrors(error, ['newPassword'], { plainPassword: 'newPassword' })).toEqual([
+      { name: 'newPassword', message: 'Too short.' },
+    ])
+  })
+
   test.each([
-    ['another status', httpError(500, { violations: [{ propertyPath: 'name', title: 'x' }] })],
-    ['no violations', httpError(422, { detail: 'nope' })],
+    ['another status', httpError(500, { errors: { name: ['x'] } })],
+    ['no errors', httpError(422, { message: 'nope' })],
     ['an HTML body', httpError(422, '<html></html>')],
     ['a network error', new AxiosError('Network Error')],
     ['another error', new Error('x')],

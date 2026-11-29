@@ -52,9 +52,24 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
   }
 
+  async function changeEmail(currentPassword: string, email: string): Promise<void> {
+    user.value = await auth.changeEmail(currentPassword, email)
+  }
+
   function clear(): void {
     user.value = null
   }
 
-  return { user, initialized, initError, isAuthenticated, hasRole, init, login, logout, clear }
+  return {
+    user,
+    initialized,
+    initError,
+    isAuthenticated,
+    hasRole,
+    init,
+    login,
+    logout,
+    changeEmail,
+    clear,
+  }
 })
