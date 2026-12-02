@@ -6,6 +6,8 @@
           <UDashboardSidebarCollapse />
         </template>
       </UDashboardNavbar>
+
+      <SettingsTabs />
     </template>
 
     <template #body>
