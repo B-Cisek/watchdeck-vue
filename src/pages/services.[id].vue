@@ -24,6 +24,7 @@ const deletedCheck = ref<Check>()
 const renameModalOpen = ref(false)
 const deleteModalOpen = ref(false)
 const logsModalOpen = ref(false)
+const logAlertsModalOpen = ref(false)
 const {
   sources: logSources,
   status: logStatus,
@@ -235,12 +236,21 @@ function onCheckSaved(saved: Check) {
             />
             <UButton
               v-if="logStatus === 'ready' && logSources.length"
+              label="Alerts"
+              icon="i-lucide-bell"
+              color="neutral"
+              variant="subtle"
+              size="md"
+              class="ms-auto"
+              @click="logAlertsModalOpen = true"
+            />
+            <UButton
+              v-if="logStatus === 'ready' && logSources.length"
               label="Add logs"
               icon="i-lucide-plus"
               color="neutral"
               variant="subtle"
               size="md"
-              class="ms-auto"
               @click="logsModalOpen = true"
             />
           </div>
@@ -349,6 +359,11 @@ function onCheckSaved(saved: Check) {
         v-model:open="logsModalOpen"
         :service="service"
         @created="onLogSourceCreated"
+      />
+      <ServicesLogAlertsModal
+        v-model:open="logAlertsModalOpen"
+        :service="service"
+        :log-sources="logSources"
       />
       <ServicesRenameModal
         v-model:open="renameModalOpen"

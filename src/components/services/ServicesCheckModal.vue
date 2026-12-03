@@ -3,6 +3,7 @@ import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import type * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { checks } from '@/api/checks'
+import { useAlertRules } from '@/composables/useAlertRules'
 import type { Check, CheckTarget, HttpCheckMethod } from '@/types/check'
 import type { Service } from '@/types/service'
 import { checkSchema, formatSeconds } from '@/utils/checks'
@@ -64,8 +65,15 @@ const toast = useToast()
 const form = useTemplateRef('form')
 const state = reactive(initialState())
 const failed = ref(false)
+const rules = useAlertRules('check')
+/**
+ * Set once the check is saved while its rules are not: the next try updates this check
+ * instead of adding another one.
+ */
+const savedCheck = ref<Check>()
+const rulesFailed = ref(false)
 
-const editing = computed(() => !!props.check)
+const editing = computed(() => !!(savedCheck.value ?? props.check))
 // An interval set through the API may not be one of the presets.
 const intervalItems = computed(() => {
   const current = props.check?.intervalSeconds
@@ -80,6 +88,9 @@ watch(open, (isOpen) => {
   if (isOpen) {
     Object.assign(state, initialState(props.check))
     failed.value = false
+    rulesFailed.value = false
+    savedCheck.value = undefined
+    rules.load(props.check ? { checkId: props.check.id } : null)
   }
 })
 
@@ -89,30 +100,43 @@ watch(
 )
 
 async function onSubmit({ data }: FormSubmitEvent<Schema>) {
-  const { service, check: current } = props
+  const { service } = props
+  const current = savedCheck.value ?? props.check
   const save = current
     ? () => checks.update(current.id, data)
     : service && (() => checks.create(service.id, data))
-  if (!save) {
+  // Rules that could not be loaded are left as they are; the check can still be saved.
+  const withRules = rules.status.value === 'ready'
+  if (!save || rules.status.value === 'loading' || (withRules && !rules.validate())) {
     return
   }
 
   failed.value = false
+  rulesFailed.value = false
+  let check: Check
   try {
-    const check = await save()
-    emit('saved', check)
-    open.value = false
-    toast.add({
-      title: current ? 'Check saved' : 'Check added',
-      description: service ? `${check.name} in ${service.name}` : check.name,
-      icon: 'i-lucide-check',
-      color: 'success',
-    })
+    check = await save()
   } catch (e) {
     const errors = fieldErrors(e, FIELDS)
     form.value?.setErrors(errors)
     failed.value = !errors.length
+    return
   }
+
+  emit('saved', check)
+  if (withRules && !(await rules.save(check.serviceId, check.id))) {
+    savedCheck.value = check
+    rulesFailed.value = true
+    return
+  }
+
+  open.value = false
+  toast.add({
+    title: current ? 'Check saved' : 'Check added',
+    description: service ? `${check.name} in ${service.name}` : check.name,
+    icon: 'i-lucide-check',
+    color: 'success',
+  })
 }
 </script>
 
@@ -143,6 +167,15 @@ async function onSubmit({ data }: FormSubmitEvent<Schema>) {
           variant="subtle"
           icon="i-lucide-circle-alert"
           :title="`Could not ${editing ? 'save' : 'add'} the check. Please try again.`"
+        />
+        <UAlert
+          v-if="rulesFailed"
+          role="alert"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          title="The check is saved, but some notification rules are not."
+          description="Fix the rules marked below and save again."
         />
 
         <UFormField label="Name" name="name" required>
@@ -225,6 +258,47 @@ async function onSubmit({ data }: FormSubmitEvent<Schema>) {
         >
           <USwitch v-model="state.enabled" label="Active" />
         </UFormField>
+
+        <section
+          aria-labelledby="check-notifications"
+          class="space-y-3 border-t border-default pt-4"
+        >
+          <div>
+            <h3 id="check-notifications" class="font-medium text-highlighted">Notifications</h3>
+            <p class="text-sm text-muted">Where to send an alert, and after how many failures.</p>
+          </div>
+
+          <USkeleton
+            v-if="rules.status.value === 'loading'"
+            class="h-24"
+            role="status"
+            aria-label="Loading notification rules"
+          />
+          <UAlert
+            v-else-if="rules.status.value === 'error'"
+            role="alert"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            title="Could not load the notification rules"
+            :actions="[
+              {
+                label: 'Retry',
+                icon: 'i-lucide-refresh-cw',
+                color: 'neutral',
+                variant: 'outline',
+                onClick: () => rules.load(check ? { checkId: check.id } : null),
+              },
+            ]"
+          />
+          <ServicesAlertRules
+            v-else
+            v-model:rules="rules.drafts.value"
+            scope="check"
+            :channels="rules.channels.value"
+            :errors="rules.errors.value"
+          />
+        </section>
 
         <div class="flex justify-end gap-2">
           <UButton label="Cancel" color="neutral" variant="subtle" @click="open = false" />
