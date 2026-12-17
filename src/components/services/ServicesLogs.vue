@@ -10,6 +10,8 @@ const props = defineProps<{
   live: boolean
   hasOlder: boolean
   loadingOlder: boolean
+  /** Takes the height of the screen instead of a fixed box. */
+  fill?: boolean
 }>()
 defineEmits<{ loadOlder: [] }>()
 
@@ -97,7 +99,8 @@ watch(
       aria-label="Log lines"
       tabindex="0"
       @scroll="onScroll"
-      class="h-96 overflow-y-auto rounded-lg bg-elevated/50 p-3 font-mono text-sm ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
+      :class="fill ? 'h-[calc(100dvh-19rem)] min-h-96' : 'h-96'"
+      class="overflow-y-auto rounded-lg bg-elevated/50 p-3 font-mono text-sm ring ring-default focus-visible:outline-2 focus-visible:outline-primary"
     >
       <div v-if="hasOlder" class="pb-2">
         <UButton

@@ -6,6 +6,7 @@ import type { Service } from '@/types/service'
 
 /** Edits the log rules of a service: of one container each, or of all of them. */
 const props = defineProps<{ service?: Service; logSources: LogSource[] }>()
+const emit = defineEmits<{ saved: [] }>()
 const open = defineModel<boolean>('open', { default: false })
 
 const toast = useToast()
@@ -44,6 +45,7 @@ async function save() {
   }
 
   open.value = false
+  emit('saved')
   toast.add({
     title: 'Log alerts saved',
     description: service.name,

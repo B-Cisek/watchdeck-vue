@@ -57,6 +57,45 @@ declare module 'vue-router/auto-routes' {
       '/services/:id',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
+      | '/services.[id]/'
+      | '/services.[id]/alerts'
+      | '/services.[id]/checks'
+      | '/services.[id]/logs'
+      | '/services.[id]/settings'
+    >,
+    '/services.[id]/': RouteRecordInfo<
+      '/services.[id]/',
+      '/services/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/services.[id]/alerts': RouteRecordInfo<
+      '/services.[id]/alerts',
+      '/services/:id/alerts',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/services.[id]/checks': RouteRecordInfo<
+      '/services.[id]/checks',
+      '/services/:id/checks',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/services.[id]/logs': RouteRecordInfo<
+      '/services.[id]/logs',
+      '/services/:id/logs',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/services.[id]/settings': RouteRecordInfo<
+      '/services.[id]/settings',
+      '/services/:id/settings',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
       | never
     >,
     '/services.groups': RouteRecordInfo<
@@ -128,10 +167,55 @@ declare module 'vue-router/auto-routes' {
     'src/pages/services.[id].vue': {
       routes:
         | '/services.[id]'
+        | '/services.[id]/'
+        | '/services.[id]/alerts'
+        | '/services.[id]/checks'
+        | '/services.[id]/logs'
+        | '/services.[id]/settings'
+      views:
+        | 'default'
+      pathParamNames:
+        | 'id'
+    }
+    'src/pages/services.[id]/index.vue': {
+      routes:
+        | '/services.[id]/'
       views:
         | never
       pathParamNames:
-        | 'id'
+        | never
+    }
+    'src/pages/services.[id]/alerts.vue': {
+      routes:
+        | '/services.[id]/alerts'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/services.[id]/checks.vue': {
+      routes:
+        | '/services.[id]/checks'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/services.[id]/logs.vue': {
+      routes:
+        | '/services.[id]/logs'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/services.[id]/settings.vue': {
+      routes:
+        | '/services.[id]/settings'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/services.groups.vue': {
       routes:

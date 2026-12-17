@@ -1,99 +1,114 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { DropdownMenuItem } from '@nuxt/ui'
-import { useCheckStats } from '@/composables/useCheckStats'
-import { useMonitoring } from '@/composables/useMonitoring'
-import { useLogLines } from '@/composables/useLogLines'
-import { useLogSources } from '@/composables/useLogSources'
-import type { Check, StatsRange } from '@/types/check'
+import type { DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
+import { provideServicePage } from '@/composables/useServicePage'
+import type { Check } from '@/types/check'
 import type { Service } from '@/types/service'
-import { checksByService, serviceStatus } from '@/utils/checks'
-import { STATS_RANGES } from '@/utils/stats'
 
 const route = useRoute('/services.[id]')
 const router = useRouter()
 
-const { services, checks, status, load } = useMonitoring()
 const checkModalOpen = ref(false)
 const editedCheck = ref<Check>()
-/** The container picked; until then, or once it is gone, the first one. */
-const pickedLogSourceId = ref<string | null>(null)
 const deleteCheckModalOpen = ref(false)
 const deletedCheck = ref<Check>()
-const renameModalOpen = ref(false)
-const deleteModalOpen = ref(false)
+const checkAlertsModalOpen = ref(false)
+const alertedCheck = ref<Check>()
 const logsModalOpen = ref(false)
 const logAlertsModalOpen = ref(false)
-const {
-  sources: logSources,
-  status: logStatus,
-  load: loadLogs,
-  addSource: onLogSourceCreated,
-} = useLogSources(() => route.params.id)
-const logSourceId = computed(
-  () =>
-    logSources.value.find(({ id }) => id === pickedLogSourceId.value)?.id ??
-    logSources.value[0]?.id ??
-    null,
+const renameModalOpen = ref(false)
+const deleteModalOpen = ref(false)
+
+const page = provideServicePage(() => route.params.id, {
+  addCheck() {
+    editedCheck.value = undefined
+    checkModalOpen.value = true
+  },
+  editCheck(check) {
+    editedCheck.value = check
+    checkModalOpen.value = true
+  },
+  deleteCheck(check) {
+    deletedCheck.value = check
+    deleteCheckModalOpen.value = true
+  },
+  editCheckAlerts(check) {
+    alertedCheck.value = check
+    checkAlertsModalOpen.value = true
+  },
+  addContainer() {
+    logsModalOpen.value = true
+  },
+  editLogAlerts() {
+    logAlertsModalOpen.value = true
+  },
+  rename() {
+    renameModalOpen.value = true
+  },
+  remove() {
+    deleteModalOpen.value = true
+  },
+})
+const { service, checks, status, sources, rules, actions } = page
+
+const base = computed(() => `/services/${page.serviceId.value}`)
+/** The tab shown: the part of the path after the service, none being the overview. */
+const tab = computed(
+  () => route.path.slice(base.value.length).replace(/^\/|\/$/g, '') || 'overview',
 )
-const logLines = useLogLines(() => logSourceId.value)
 
-const service = computed(() => services.value.find(({ id }) => id === route.params.id))
-const serviceChecks = computed(() => checksByService(checks.value).get(route.params.id) ?? [])
-const overallStatus = computed(() => serviceStatus(serviceChecks.value))
-const statsRange = ref<StatsRange>('24h')
-const { stats } = useCheckStats(() => serviceChecks.value.map(({ id }) => id), statsRange)
+const tabs = computed<NavigationMenuItem[]>(() => {
+  const down = checks.value.filter((check) => check.enabled && check.status === 'down').length
+  return [
+    { label: 'Overview', icon: 'i-lucide-layout-dashboard', to: base.value, exact: true },
+    {
+      label: 'Checks',
+      icon: 'i-lucide-activity',
+      to: `${base.value}/checks`,
+      badge: down
+        ? { label: `${down} down`, color: 'error', variant: 'subtle' }
+        : { label: checks.value.length, color: 'neutral', variant: 'subtle' },
+    },
+    {
+      label: 'Logs',
+      icon: 'i-lucide-scroll-text',
+      to: `${base.value}/logs`,
+      badge: { label: sources.value.length, color: 'neutral', variant: 'subtle' },
+    },
+    {
+      label: 'Alerts',
+      icon: 'i-lucide-bell',
+      to: `${base.value}/alerts`,
+      badge: { label: rules.value.length, color: 'neutral', variant: 'subtle' },
+    },
+    { label: 'Settings', icon: 'i-lucide-settings', to: `${base.value}/settings` },
+  ]
+})
 
-const serviceMenuItems: DropdownMenuItem[][] = [
+const alertMenuItems = computed<DropdownMenuItem[][]>(() => [
+  checks.value.length
+    ? [
+        { type: 'label', label: 'For a check' },
+        ...checks.value.map((check) => ({
+          label: check.name,
+          icon: 'i-lucide-activity',
+          onSelect: () => actions.editCheckAlerts(check),
+        })),
+      ]
+    : [{ label: 'No checks yet', icon: 'i-lucide-activity', disabled: true }],
   [
     {
-      label: 'Rename',
-      icon: 'i-lucide-pencil',
-      onSelect: () => {
-        renameModalOpen.value = true
-      },
+      label: sources.value.length ? 'For container logs' : 'No containers yet',
+      icon: 'i-lucide-scroll-text',
+      disabled: !sources.value.length,
+      onSelect: actions.editLogAlerts,
     },
   ],
-  [
-    {
-      label: 'Delete',
-      icon: 'i-lucide-trash-2',
-      color: 'error',
-      onSelect: () => {
-        deleteModalOpen.value = true
-      },
-    },
-  ],
-]
+])
 
 function onServiceRenamed(renamed: Service) {
-  services.value = services.value.map((service) => (service.id === renamed.id ? renamed : service))
-}
-
-function addCheck() {
-  editedCheck.value = undefined
-  checkModalOpen.value = true
-}
-
-function editCheck(check: Check) {
-  editedCheck.value = check
-  checkModalOpen.value = true
-}
-
-function deleteCheck(check: Check) {
-  deletedCheck.value = check
-  deleteCheckModalOpen.value = true
-}
-
-function onCheckDeleted(deleted: Check) {
-  checks.value = checks.value.filter(({ id }) => id !== deleted.id)
-}
-
-function onCheckSaved(saved: Check) {
-  checks.value = checks.value.some(({ id }) => id === saved.id)
-    ? checks.value.map((check) => (check.id === saved.id ? saved : check))
-    : [...checks.value, saved]
+  page.services.value = page.services.value.map((item) => (item.id === renamed.id ? renamed : item))
 }
 </script>
 
@@ -113,7 +128,7 @@ function onCheckSaved(saved: Check) {
         </template>
 
         <template #trailing>
-          <ServicesStatusBadge v-if="overallStatus" :status="overallStatus" size="md" />
+          <ServicesStatusBadge v-if="status" :status="status" size="md" />
           <UBadge
             v-if="service?.group"
             :label="service.group.name"
@@ -125,51 +140,76 @@ function onCheckSaved(saved: Check) {
           />
         </template>
 
-        <template #right>
+        <template v-if="service" #right>
           <UButton
-            v-if="service"
+            v-if="tab === 'checks'"
             label="Add check"
             icon="i-lucide-plus"
             size="lg"
-            @click="addCheck"
+            @click="actions.addCheck"
           />
-          <UDropdownMenu v-if="service" :items="serviceMenuItems" :content="{ align: 'end' }">
+          <UButton
+            v-else-if="tab === 'logs'"
+            label="Add container"
+            icon="i-lucide-plus"
+            size="lg"
+            @click="actions.addContainer"
+          />
+          <UDropdownMenu
+            v-else-if="tab === 'alerts'"
+            :items="alertMenuItems"
+            :content="{ align: 'end' }"
+          >
             <UButton
-              icon="i-lucide-ellipsis-vertical"
-              color="neutral"
-              variant="ghost"
+              label="Add alert"
+              icon="i-lucide-bell-plus"
+              trailing-icon="i-lucide-chevron-down"
               size="lg"
-              :aria-label="`Actions for ${service.name}`"
             />
           </UDropdownMenu>
         </template>
       </UDashboardNavbar>
+
+      <UDashboardToolbar v-if="service">
+        <!-- NOTE: The `-mx-1` class is used to align with the `DashboardSidebarCollapse` button here. -->
+        <UNavigationMenu
+          :items="tabs"
+          highlight
+          :ui="{ item: 'shrink-0', link: 'text-base', linkLeadingIcon: 'size-5' }"
+          class="-mx-1 flex-1 overflow-x-auto"
+        />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
-      <div v-if="status === 'loading'" class="space-y-4" role="status" aria-label="Loading service">
-        <USkeleton class="h-7 w-36" />
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <USkeleton v-for="i in 3" :key="i" class="h-48" />
+      <div
+        v-if="page.loadStatus.value === 'loading'"
+        class="space-y-4"
+        role="status"
+        aria-label="Loading service"
+      >
+        <USkeleton class="h-16 w-full" />
+        <div class="grid gap-4 lg:grid-cols-2">
+          <USkeleton v-for="i in 4" :key="i" class="h-48" />
         </div>
       </div>
 
       <UEmpty
+        v-else-if="page.loadStatus.value === 'error'"
         size="lg"
-        v-else-if="status === 'error'"
         role="alert"
         variant="naked"
         icon="i-lucide-circle-alert"
         title="Could not load the service"
         description="Check your connection and try again."
         :actions="[
-          { label: 'Retry', icon: 'i-lucide-refresh-cw', color: 'neutral', onClick: load },
+          { label: 'Retry', icon: 'i-lucide-refresh-cw', color: 'neutral', onClick: page.load },
         ]"
       />
 
       <UEmpty
-        size="lg"
         v-else-if="!service"
+        size="lg"
         variant="naked"
         icon="i-lucide-search-x"
         title="Service not found"
@@ -179,191 +219,35 @@ function onCheckSaved(saved: Check) {
         ]"
       />
 
-      <template v-else>
-        <section aria-labelledby="service-checks" class="space-y-3">
-          <div class="flex items-center gap-2">
-            <h2 id="service-checks" class="text-lg font-semibold text-highlighted">Checks</h2>
-            <UBadge :label="serviceChecks.length" color="neutral" variant="subtle" size="md" />
-            <UTabs
-              v-if="serviceChecks.length"
-              v-model="statsRange"
-              :items="STATS_RANGES"
-              :content="false"
-              size="sm"
-              color="neutral"
-              aria-label="Range of uptime and response time"
-              class="ms-auto w-auto"
-            />
-          </div>
-
-          <div v-if="serviceChecks.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <ServicesCheckCard
-              v-for="check in serviceChecks"
-              :key="check.id"
-              :check="check"
-              :stats="stats[check.id]"
-              :range="statsRange"
-              @edit="editCheck(check)"
-              @delete="deleteCheck(check)"
-            />
-          </div>
-
-          <UEmpty
-            size="lg"
-            v-else
-            icon="i-lucide-activity"
-            title="No checks yet"
-            :description="`Add a check to watch whether ${service.name} is up.`"
-            :actions="[
-              {
-                label: 'Add check',
-                icon: 'i-lucide-plus',
-                onClick: addCheck,
-              },
-            ]"
-          />
-        </section>
-
-        <section aria-labelledby="service-logs" class="space-y-3">
-          <div class="flex items-center gap-2">
-            <h2 id="service-logs" class="text-lg font-semibold text-highlighted">Logs</h2>
-            <UBadge
-              v-if="logStatus === 'ready'"
-              :label="logSources.length"
-              color="neutral"
-              variant="subtle"
-              size="md"
-            />
-            <UButton
-              v-if="logStatus === 'ready' && logSources.length"
-              label="Alerts"
-              icon="i-lucide-bell"
-              color="neutral"
-              variant="subtle"
-              size="md"
-              class="ms-auto"
-              @click="logAlertsModalOpen = true"
-            />
-            <UButton
-              v-if="logStatus === 'ready' && logSources.length"
-              label="Add logs"
-              icon="i-lucide-plus"
-              color="neutral"
-              variant="subtle"
-              size="md"
-              @click="logsModalOpen = true"
-            />
-          </div>
-
-          <USkeleton
-            v-if="logStatus === 'loading'"
-            class="h-96"
-            role="status"
-            aria-label="Loading logs"
-          />
-
-          <UAlert
-            v-else-if="logStatus === 'error'"
-            role="alert"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-circle-alert"
-            title="Could not load the logs"
-            :actions="[
-              {
-                label: 'Retry',
-                icon: 'i-lucide-refresh-cw',
-                color: 'neutral',
-                variant: 'outline',
-                onClick: loadLogs,
-              },
-            ]"
-          />
-
-          <UEmpty
-            size="lg"
-            v-else-if="!logSources.length"
-            icon="i-lucide-scroll-text"
-            title="No logs yet"
-            description="Add a Docker container to see its logs here instead of over SSH."
-            :actions="[
-              {
-                label: 'Add logs',
-                icon: 'i-lucide-plus',
-                onClick: () => {
-                  logsModalOpen = true
-                },
-              },
-            ]"
-          />
-
-          <template v-else>
-            <ul class="flex flex-wrap gap-2" aria-label="Containers">
-              <ServicesLogSource
-                v-for="source in logSources"
-                :key="source.id"
-                :source="source"
-                :selected="logSourceId === source.id"
-                @select="pickedLogSourceId = source.id"
-              />
-            </ul>
-
-            <USkeleton
-              v-if="logLines.status.value === 'loading'"
-              class="h-96"
-              role="status"
-              aria-label="Loading logs"
-            />
-            <UAlert
-              v-else-if="logLines.status.value === 'error'"
-              role="alert"
-              color="error"
-              variant="subtle"
-              icon="i-lucide-circle-alert"
-              title="Could not load the logs of this container"
-              :actions="[
-                {
-                  label: 'Retry',
-                  icon: 'i-lucide-refresh-cw',
-                  color: 'neutral',
-                  variant: 'outline',
-                  onClick: logLines.reload,
-                },
-              ]"
-            />
-            <ServicesLogs
-              v-else
-              :key="logSourceId ?? ''"
-              :lines="logLines.lines.value"
-              :live="logLines.live.value"
-              :has-older="logLines.hasOlder.value"
-              :loading-older="logLines.loadingOlder.value"
-              @load-older="logLines.loadOlder"
-            />
-          </template>
-        </section>
-      </template>
+      <RouterView v-else />
 
       <ServicesCheckModal
         v-model:open="checkModalOpen"
         :service="service"
         :check="editedCheck"
-        @saved="onCheckSaved"
+        @saved="page.saveCheck"
+        @update:open="(open) => !open && page.loadRules()"
       />
       <ServicesDeleteCheckModal
         v-model:open="deleteCheckModalOpen"
         :check="deletedCheck"
-        @deleted="onCheckDeleted"
+        @deleted="page.forgetCheck"
+      />
+      <ServicesCheckAlertsModal
+        v-model:open="checkAlertsModalOpen"
+        :check="alertedCheck"
+        @saved="page.loadRules"
       />
       <ServicesAddLogsModal
         v-model:open="logsModalOpen"
         :service="service"
-        @created="onLogSourceCreated"
+        @created="page.addSource"
       />
       <ServicesLogAlertsModal
         v-model:open="logAlertsModalOpen"
         :service="service"
-        :log-sources="logSources"
+        :log-sources="sources"
+        @saved="page.loadRules"
       />
       <ServicesRenameModal
         v-model:open="renameModalOpen"
@@ -373,7 +257,7 @@ function onCheckSaved(saved: Check) {
       <ServicesDeleteModal
         v-model:open="deleteModalOpen"
         :service="service"
-        :check-count="serviceChecks.length"
+        :check-count="checks.length"
         @deleted="router.push('/services')"
       />
     </template>
